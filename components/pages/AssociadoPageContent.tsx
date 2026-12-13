@@ -1,18 +1,16 @@
 'use client'
 
 import Image from 'next/image'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 import { useLanguage } from '@/components/LanguageProvider'
-import { useNiveisOperacao } from '@/hooks/useNiveisOperacao'
 import { getLocalizedPath } from '@/lib/i18n'
 
-const BASE_ASSOCIATE_REVENUE = 1392.05
 const plantOptions = [
-  { id: '20', nome: '20 kW', power: 20, fraction: 1 / 3, vitis: 40, rentalPrice: 22.24 },
-  { id: '40', nome: '40 kW', power: 40, fraction: 2 / 3, vitis: 80, rentalPrice: 44.48 },
-  { id: '60', nome: '60 kW', power: 60, fraction: 1, vitis: 120, rentalPrice: 66.73 },
+  { power: '20', vitis: 40, baseRevenueCents: 14514, levelRevenueCents: [0, 48379, 96756, 145135] },
+  { power: '40', vitis: 80, baseRevenueCents: 29027, levelRevenueCents: [0, 96756, 193514, 290270] },
+  { power: '60', vitis: 120, baseRevenueCents: 43550, levelRevenueCents: [0, 145135, 290270, 417436] },
 ]
 const plantLevels = [0, 1, 2, 3]
 const stepIcons = ['bi bi-building-add', 'bi bi-diagram-3', 'bi bi-bar-chart-line'] as const
@@ -21,34 +19,11 @@ const trackingIcons = ['bi bi-lightning-charge', 'bi bi-link-45deg', 'bi bi-cash
 export default function AssociadoPageContent() {
   const router = useRouter()
   const { localeSegment, t } = useLanguage()
-  const { usinas } = useNiveisOperacao()
-  const [selectedPlant, setSelectedPlant] = useState(plantOptions[0].id)
+  const [selectedPower, setSelectedPower] = useState(plantOptions[0].power)
   const [associateLevel, setAssociateLevel] = useState(1)
   const [activeFaq, setActiveFaq] = useState(0)
 
-  const availablePlants = useMemo(() => {
-    if (!usinas.length) {
-      return plantOptions
-    }
-
-    return usinas.map((usina, index) => {
-      const fallbackPlant = plantOptions[index] ?? plantOptions[plantOptions.length - 1]
-
-      return {
-        ...fallbackPlant,
-        id: String(usina.id),
-        nome: usina.nome,
-      }
-    })
-  }, [usinas])
-
-  useEffect(() => {
-    if (!availablePlants.some((plant) => plant.id === selectedPlant)) {
-      setSelectedPlant(availablePlants[0].id)
-    }
-  }, [availablePlants, selectedPlant])
-
-  const selectedPlantData = availablePlants.find((plant) => plant.id === selectedPlant) ?? availablePlants[0]
+  const selectedPlant = plantOptions.find((plant) => plant.power === selectedPower) ?? plantOptions[0]
 
   const formatter = useMemo(
     () =>
@@ -59,9 +34,7 @@ export default function AssociadoPageContent() {
     [localeSegment]
   )
 
-  const associateRevenue = selectedPlantData.power === 60 && associateLevel === 3
-    ? 4003.80
-    : BASE_ASSOCIATE_REVENUE * selectedPlantData.fraction * associateLevel
+  const monthlyRevenueCents = selectedPlant.baseRevenueCents + selectedPlant.levelRevenueCents[associateLevel]
 
   const steps = [
     { title: t.associatePage.step1Title, text: t.associatePage.step1Text },
@@ -141,11 +114,11 @@ export default function AssociadoPageContent() {
             <article className="associate-summary-card">
               <div className="associate-summary-item">
                 <span>{t.associatePage.currentPlantLabel}</span>
-                <strong>{selectedPlantData.nome}</strong>
+                <strong>{selectedPlant.power} kW</strong>
               </div>
               <div className="associate-summary-item">
                 <span>{t.associatePage.referenceValue}</span>
-                <strong>{selectedPlantData.vitis} Vitis</strong>
+                <strong>{selectedPlant.vitis} Vitis</strong>
               </div>
               <div className="associate-summary-item">
                 <span>{t.associatePage.associateLevel}</span>
@@ -179,15 +152,14 @@ export default function AssociadoPageContent() {
                 <h3>{t.associatePage.calculatorTitle}</h3>
                 <p className="associate-simulator-lead">{t.associatePage.calculatorText}</p>
               </div>
-              <p className="associate-simulator-intro">{t.associatePage.calculatorIntro}</p>
               <div className="associate-inline-notes">
                 <div className="associate-inline-note-card">
-                  <span>{t.associatePage.baseLeaseLabel}</span>
-                  <strong>{t.associatePage.baseLeaseText}</strong>
+                  <span>{t.associatePage.baseRevenueLabel}</span>
+                  <strong>{t.associatePage.baseRevenueText}</strong>
                 </div>
                 <div className="associate-inline-note-card">
-                  <span>{t.associatePage.baseLevelLabel}</span>
-                  <strong>{t.associatePage.baseLevelText}</strong>
+                  <span>{t.associatePage.levelAdditionalLabel}</span>
+                  <strong>{t.associatePage.levelAdditionalText}</strong>
                 </div>
               </div>
               <p className="associate-note">{t.associatePage.simulatorNote}</p>
@@ -202,12 +174,12 @@ export default function AssociadoPageContent() {
                   <select
                     id="associatePlant"
                     className="form-select associate-select"
-                    value={selectedPlant}
-                    onChange={(event) => setSelectedPlant(event.target.value)}
+                    value={selectedPower}
+                    onChange={(event) => setSelectedPower(event.target.value)}
                   >
-                    {availablePlants.map((plant) => (
-                      <option value={plant.id} key={plant.id}>
-                        {t.associatePage.plantLabel} {plant.nome}
+                    {plantOptions.map((plant) => (
+                      <option value={plant.power} key={plant.power}>
+                        {plant.power} kW
                       </option>
                     ))}
                   </select>
@@ -232,12 +204,10 @@ export default function AssociadoPageContent() {
                 </div>
               </div>
 
-              <p className="associate-help-text">{t.associatePage.selectPlantGuidance}</p>
-
-              <div className="associate-results-grid">
+              <div className="associate-results-grid" aria-live="polite" aria-atomic="true">
                 <article className="associate-result-card associate-result-card-featured">
                   <span>{t.associatePage.levelRevenue}</span>
-                  <strong>{formatter.format(associateRevenue)}</strong>
+                  <strong>{formatter.format(monthlyRevenueCents / 100)}</strong>
                 </article>
               </div>
             </div>
@@ -551,14 +521,6 @@ export default function AssociadoPageContent() {
             line-height: 1.62;
           }
 
-          .associate-simulator-intro {
-            max-width: 28.5rem;
-            margin: 0;
-            color: rgba(2, 8, 59, 0.68);
-            font-size: 0.95rem;
-            line-height: 1.52;
-          }
-
           .associate-inline-notes {
             display: grid;
             gap: 0.85rem;
@@ -585,8 +547,7 @@ export default function AssociadoPageContent() {
             font-weight: 600;
           }
 
-          .associate-note,
-          .associate-help-text {
+          .associate-note {
             margin: 0;
             color: rgba(2, 8, 59, 0.6);
             font-size: 0.88rem;
@@ -723,7 +684,6 @@ export default function AssociadoPageContent() {
             .associate-simulator-copy :global(.associate-section-heading),
             .associate-simulator-copy :global(.associate-section-heading h3),
             .associate-simulator-lead,
-            .associate-simulator-intro,
             .associate-inline-notes,
             .associate-note {
               max-width: none;
