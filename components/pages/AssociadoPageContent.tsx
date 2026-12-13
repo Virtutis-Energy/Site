@@ -512,7 +512,6 @@ export default function AssociadoPageContent() {
             font-size: clamp(1.72rem, 2.35vw, 2.3rem);
             line-height: 1.08;
             letter-spacing: -0.02em;
-            white-space: nowrap;
           }
 
           .associate-simulator-lead {
@@ -687,10 +686,6 @@ export default function AssociadoPageContent() {
             .associate-inline-notes,
             .associate-note {
               max-width: none;
-            }
-
-            .associate-simulator-copy :global(.associate-section-heading h3) {
-              white-space: normal;
             }
 
             .associate-hero-image {
